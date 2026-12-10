@@ -153,10 +153,10 @@ Principles learned along the way:
 
 Backend setup order (install each package only when its step is reached):
 1. Nest project ✅
-2. Postgres via Docker Compose
-3. `@nestjs/config`
-4. Prisma 7 + PrismaService + first model (`Store`) + first migration
-5. `class-validator`, `class-transformer`, global `ValidationPipe`
+2. Postgres via Docker Compose ✅
+3. `@nestjs/config` ✅
+4. Prisma 7 + PrismaService + first model (`Store`) + first migration ✅
+5. `class-validator`, `class-transformer`, global `ValidationPipe` ✅
 6. Health endpoint + deploy
 7. `argon2` (password hashing)
 8. `@nestjs/jwt` (auth guard without Passport, per Nest docs)
@@ -192,14 +192,28 @@ Done:
 - `api/.env` (ignored) and `api/.env.example` (committed) with `NODE_ENV`, `PORT`, `DATABASE_URL`.
 - `@nestjs/config` installed: global `ConfigModule` + `validateEnv` in `src/config/env.validation.ts` (plain function, no library; app refuses to start on missing/invalid vars). `main.ts` reads `PORT` from `ConfigService`.
 - `"strict": true` confirmed in `api/tsconfig.json`.
-- First commit done.
+- Public GitHub repo `abdulrhman-mustafa/multi-tenancy-supermarket`, branch `main`. He makes commits and pushes by hand (no AI co-author lines); small Conventional Commits.
+- Prisma **7.10.1** set up: `prisma`, `@prisma/client`, `@prisma/adapter-pg`, `pg`, `dotenv`. Config file is `api/prisma7.config.ts` (the name Prisma 7.10's `init` writes; the CLI loads it). Client generated into `api/src/generated/prisma` (git-ignored, lint/prettier-ignored; `postinstall` runs `prisma generate`). Scripts: `db:migrate`, `db:studio`, `db:generate`.
+- `PrismaService` (extends `PrismaClient` with the `PrismaPg` adapter, URL from `ConfigService`) in a `@Global()` `PrismaModule`. `onModuleInit` runs `SELECT 1`, because with a driver adapter `$connect()` does not open a connection, so bad credentials would only fail on the first request.
+- **`Store` model written by him** and reviewed; first migration `create_store`:
+  - `id` uuid v7 (`@default(uuid(7)) @db.Uuid`): avoids enumeration; v7 is time-ordered, so index inserts go to the end. Real protection is still authorization (IDOR), not unguessable ids.
+  - `slug` required + `@unique`; `phone` String (leading zero, length, `+20`); `logo_url` optional.
+  - `delivery_fee Int` required, no default: the admin sets it when registering the store (every store offers both delivery and pickup; fulfillment is chosen per order). Alternatives rejected: `@default(0)` (silent free delivery if forgotten), nullable (null handling everywhere).
+  - `free_delivery_min Int?`: `null` = no free delivery; `0` would mean every order is free.
+  - `is_active @default(false)`: a new store waits for the super admin to activate it.
+  - `last_order_number @default(0)` (first order = #1; he found the off-by-one on paper).
+  - `created_at @db.Timestamptz(3)`: stores an instant (UTC); needed for Cairo-day reports. Precision 3 = JS `Date` milliseconds.
+  - Naming: snake_case fields and the model name as the table name (`"Store"`), **no `@map`/`@@map`** (his choice; raw SQL must quote `"Store"`).
+  - No `updated_at` for now (his choice; can be added later with a small migration).
+- `class-validator` + `class-transformer` installed; global `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })` in `main.ts`. Checked: an extra `total` field → 400 `property total should not exist`.
 
 Next:
-- Prisma 7 setup (packages, `prisma.config.ts`, `PrismaService`) — setup, AI may write it with explanations.
-- **He writes the `Store` model himself** → migration → `prisma studio`, then sends it for review.
+- Health endpoint + deploy (step 6), then `argon2` and `@nestjs/jwt`.
+- **He writes the next models himself**: `User`, then `Category`, `Product`, etc.
 
 Open homework:
-- Write `DECISIONS.md` in his own words.
+- Write `DECISIONS.md` in his own words (many decisions above are waiting: uuid v7, is_active, delivery_fee, free_delivery_min null, Int money, timestamptz, no @map, Prisma 7 not 8).
+- Try the constraints in Prisma Studio: a store without `delivery_fee`, two stores with the same `slug`.
 - Update the drawio diagram (barcode, last_order_number, deleted_at, Int money, `unique(store_id, order_number)`).
 - Exercise: design an offers/coupons table (for later).
 - Ask the pilot owner: approximate number of products.
