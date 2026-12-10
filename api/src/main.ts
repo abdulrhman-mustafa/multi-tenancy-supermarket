@@ -14,7 +14,12 @@ async function bootstrap() {
     }),
   );
 
+  // On SIGTERM (sent by Render on every deploy/restart) run onModuleDestroy
+  // hooks, so PrismaService closes its connection pool cleanly.
+  app.enableShutdownHooks();
+
   const config = app.get(ConfigService<Env, true>);
-  await app.listen(config.get('PORT', { infer: true }));
+  // 0.0.0.0: accept connections from outside the container, not only localhost.
+  await app.listen(config.get('PORT', { infer: true }), '0.0.0.0');
 }
 await bootstrap();

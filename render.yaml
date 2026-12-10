@@ -1,0 +1,19 @@
+# Render Blueprint: the server setup as code (https://render.com/docs/blueprint-spec)
+services:
+  - type: web
+    name: supermarket-api
+    runtime: node
+    plan: free
+    rootDir: api
+    # --include=dev: NODE_ENV=production would otherwise skip devDependencies,
+    # but the build needs them (Nest CLI, TypeScript, Prisma CLI for generate).
+    buildCommand: npm ci --include=dev && npm run build
+    # Apply pending migrations, then start the app.
+    startCommand: npm run start:deploy
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Secret: entered by hand in the Render dashboard, never committed.
+      - key: DATABASE_URL
+        sync: false
