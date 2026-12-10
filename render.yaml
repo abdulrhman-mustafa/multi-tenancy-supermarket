@@ -1,7 +1,10 @@
 # Render Blueprint: the server setup as code (https://render.com/docs/blueprint-spec)
+# The live service was created by hand in the dashboard, so Render does NOT read
+# this file. It documents the real settings: keep it in sync by hand.
 services:
   - type: web
-    name: supermarket-api
+    name: multi-tenancy-supermarket
+    region: frankfurt
     runtime: node
     plan: free
     rootDir: api
