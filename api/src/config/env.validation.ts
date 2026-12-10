@@ -13,16 +13,23 @@ export function validateEnv(raw: Record<string, unknown>): Env {
 
   const nodeEnv = (raw.NODE_ENV ?? 'development') as string;
   if (!['development', 'test', 'production'].includes(nodeEnv)) {
-    errors.push(`NODE_ENV must be development, test or production (got "${nodeEnv}")`);
+    errors.push(
+      `NODE_ENV must be development, test or production (got "${nodeEnv}")`,
+    );
   }
 
   const port = Number(raw.PORT ?? 3000);
   if (!Number.isInteger(port) || port <= 0 || port > 65535) {
-    errors.push(`PORT must be an integer between 1 and 65535 (got "${String(raw.PORT)}")`);
+    errors.push(
+      `PORT must be an integer between 1 and 65535 (got "${String(raw.PORT)}")`,
+    );
   }
 
   const databaseUrl = raw.DATABASE_URL;
-  if (typeof databaseUrl !== 'string' || !databaseUrl.startsWith('postgresql://')) {
+  if (
+    typeof databaseUrl !== 'string' ||
+    !databaseUrl.startsWith('postgresql://')
+  ) {
     errors.push('DATABASE_URL is required and must start with postgresql://');
   }
 
