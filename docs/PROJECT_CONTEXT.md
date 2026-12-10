@@ -93,7 +93,7 @@ Columns (current version):
   - Changed from the first plan (User with a nullable `store_id` + role): that allowed "owner without a store" and needed one password per store. With StoreMember those states cannot be written ("make illegal states unrepresentable").
   - Login: phone + password → if the user belongs to several stores, a store picker → the chosen `store_id` goes into the JWT; the guard checks the membership still exists.
 - **Category**: id, store_id, name, sort_order
-- **Product**: id, store_id, category_id, name, barcode (optional), price (Int, piasters), unit (piece / kg), image_url, is_available, deleted_at, created_at
+- **Product**: id, store_id, category_id (optional; composite FK `(category_id, store_id)` → Category, so the category must be in the same store), name, description, price (Int, piasters), unit (free text), image_url, is_available, deleted_at, created_at. **No barcode in the MVP** (DECISIONS 023).
 - **Customer**: id, store_id, name, phone, default_address, created_at — `unique(store_id, phone)`
 - **Order**: id, store_id, customer_id, created_by_user_id (nullable), order_number, status, source (storefront / manual), fulfillment (pickup / delivery), delivery_address, subtotal, delivery_fee, total, notes, created_at — `unique(store_id, order_number)`
 - **OrderItem**: id, order_id, product_id, product_name (snapshot), unit_price (snapshot), quantity, line_total

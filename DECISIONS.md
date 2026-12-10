@@ -158,6 +158,27 @@ Format for each: **Decision · Alternatives · Why · Trade-off**.
 - **Why:** <!-- Haj Mahmoud with two stores: how many passwords in each design? How can "owner without a store" happen in each? -->
 - **Trade-off:** <!-- Extra table and join; the guard must check the membership. -->
 
+## 023 — No barcode in the MVP
+
+- **Decision:** `Product` has no `barcode` column for now.
+- **Alternatives:** Optional `barcode String?` now (it was in the planned data model).
+- **Why:** <!-- What does the MVP need barcodes for? How hard is adding a nullable column later? (YAGNI) -->
+- **Trade-off:** <!-- The future "shared catalog by barcode" feature waits. -->
+
+## 024 — Product's category must belong to the same store (composite FK)
+
+- **Decision:** `Category @@unique([id, store_id])`; Product → Category FK on `(category_id, store_id)`. `ON DELETE RESTRICT`: a category with products cannot be deleted.
+- **Alternatives:** FK on `category_id` only; check it only in code; `ON DELETE SET NULL`.
+- **Why:** <!-- Simulate: product in store S1, category C9 belongs to S2. -->
+- **Trade-off:** <!-- Soft-deleted products still block deleting the category. -->
+
+## 025 — Product unit is free text
+
+- **Decision:** `unit String`.
+- **Alternatives:** `enum Unit { PIECE, KG, ... }`; a per-store `Unit` table.
+- **Why:** <!-- -->
+- **Trade-off:** <!-- "كيلو" / "kg" / "Kg" for the same thing; how will the UI reduce it? -->
+
 ## 021 — Free hosting for now: Render + Neon
 
 - **Decision:** Render free web service + Neon free Postgres, deployed early ("walking skeleton").
