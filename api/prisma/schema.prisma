@@ -12,16 +12,74 @@ datasource db {
   provider = "postgresql"
 }
 
+enum Role {
+  OWNER
+  STAFF
+}
+
+model User {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  name           String
+  phone          String        @unique
+  password_hash  String
+  created_at     DateTime      @default(now()) @db.Timestamptz(3)
+  is_super_admin Boolean       @default(false)
+  storeMembers   StoreMember[]
+}
+
 model Store {
-  id                String   @id @default(uuid(7)) @db.Uuid
+  id                String        @id @default(uuid(7)) @db.Uuid
   name              String
-  slug              String   @unique
+  slug              String        @unique
   phone             String
   address           String
   logo_url          String?
   delivery_fee      Int
   free_delivery_min Int?
-  is_active         Boolean  @default(false)
-  created_at        DateTime @default(now()) @db.Timestamptz(3)
-  last_order_number Int      @default(0)
+  is_active         Boolean       @default(false)
+  created_at        DateTime      @default(now()) @db.Timestamptz(3)
+  last_order_number Int           @default(0)
+  storeMembers      StoreMember[]
+  categories        Category[]
+  products          Product[]
+}
+
+model StoreMember {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  user_id    String   @db.Uuid
+  user       User     @relation(fields: [user_id], references: [id])
+  store_id   String   @db.Uuid
+  store      Store    @relation(fields: [store_id], references: [id])
+  created_at DateTime @default(now()) @db.Timestamptz(3)
+  role       Role
+
+  @@unique([user_id, store_id])
+}
+
+model Product {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  store_id     String    @db.Uuid
+  store        Store     @relation(fields: [store_id], references: [id])
+  category_id  String?   @db.Uuid
+  name         String
+  description  String?
+  price        Int
+  unit         String
+  image_url    String?
+  is_available Boolean   @default(true)
+  created_at   DateTime  @default(now()) @db.Timestamptz(3)
+  deleted_at   DateTime? @db.Timestamptz(3)
+  category     Category? @relation(fields: [category_id, store_id], references: [id, store_id])
+}
+
+model Category {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  store_id   String    @db.Uuid
+  store      Store     @relation(fields: [store_id], references: [id])
+  name       String
+  sort_order Int       @default(1)
+  created_at DateTime  @default(now()) @db.Timestamptz(3)
+  products   Product[]
+
+  @@unique([id, store_id])
 }
