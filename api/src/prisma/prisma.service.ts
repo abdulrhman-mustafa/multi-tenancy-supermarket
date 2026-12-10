@@ -13,10 +13,12 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     super({ adapter });
   }
 
-  // Connect at startup so a wrong DATABASE_URL or a stopped database
-  // fails immediately, not on the first request.
+  // Run a real query at startup so a wrong DATABASE_URL, bad credentials
+  // or a stopped database fail immediately, not on the first request.
+  // ($connect() alone is not enough: with a driver adapter the pool
+  // only opens a connection on the first query.)
   async onModuleInit() {
-    await this.$connect();
+    await this.$queryRaw`SELECT 1`;
   }
 
   // Close the connection pool when the app shuts down.

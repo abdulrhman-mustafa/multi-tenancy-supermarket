@@ -187,7 +187,7 @@ Done:
 - NestJS 12 project created (ESM + Vitest), folder renamed to `api/`, `Hello World` runs on `localhost:3000`.
 - `@nestjs/observe` and `@nestjs/mau` removed (and the `deploy` script); Observe section removed from `api/AGENTS.md`.
 - Git initialized at the repo root (not inside `api/`), root `.gitignore` (`node_modules/`, `dist/`, `.env`).
-- Docker Desktop installed (WSL 2). `docker-compose.yml` at the root runs PostgreSQL 17 (`supermarket-db`, user/password/db `supermarket`, port 5432, volume `pgdata`, healthcheck).
+- Docker Desktop installed (WSL 2). `docker-compose.yml` at the root runs PostgreSQL 17 (`supermarket-db`, user/password/db `supermarket`, host port **5433** → container 5432, volume `pgdata`, healthcheck). Host port is 5433 because a native Windows PostgreSQL 18 service already uses 5432.
 - `CLAUDE.md` moved to the repo root; `api/CLAUDE.md` only imports `@AGENTS.md` (Nest 12 notes).
 - `api/.env` (ignored) and `api/.env.example` (committed) with `NODE_ENV`, `PORT`, `DATABASE_URL`.
 - `@nestjs/config` installed: global `ConfigModule` + `validateEnv` in `src/config/env.validation.ts` (plain function, no library; app refuses to start on missing/invalid vars). `main.ts` reads `PORT` from `ConfigService`.
