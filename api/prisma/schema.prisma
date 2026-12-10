@@ -11,3 +11,17 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model Store {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  name              String
+  slug              String   @unique
+  phone             String
+  address           String
+  logo_url          String?
+  delivery_fee      Int
+  free_delivery_min Int?
+  is_active         Boolean  @default(false)
+  created_at        DateTime @default(now()) @db.Timestamptz(3)
+  last_order_number Int      @default(0)
+}
