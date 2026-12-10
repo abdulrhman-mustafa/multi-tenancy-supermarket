@@ -76,10 +76,10 @@ The goal is not to sell to 100 stores; it is **one store that actually uses it d
 
 ## 4. Data model
 
-Entities: **Store** (the tenant), **User**, **Customer**, **Category**, **Product**, **Order**, **OrderItem**.
+Entities: **Store** (the tenant), **User**, **StoreMember**, **Customer**, **Category**, **Product**, **Order**, **OrderItem**.
 
 ```
-Store ──< User
+Store ──< StoreMember >── User   (many-to-many: a user can work in several stores)
   ├──< Category ──< Product
   ├──< Customer ──< Order
   └──< Order ──< OrderItem >── Product
@@ -88,7 +88,10 @@ User ──< Order (created_by_user_id, optional — manual orders)
 
 Columns (current version):
 - **Store**: id, name, slug (for link/QR, unique), phone, address, logo_url, delivery_fee (Int, piasters), free_delivery_min (Int, piasters), last_order_number (Int), is_active, created_at
-- **User**: id, store_id (null = super admin), name, phone, password_hash, role (super_admin / owner / staff), created_at
+- **User**: id, name, phone (unique across the system), password_hash, is_super_admin (default false), created_at — the person who logs in
+- **StoreMember**: id, user_id, store_id, role (OWNER / STAFF, no default), created_at — `unique(user_id, store_id)`; FKs `ON DELETE RESTRICT`
+  - Changed from the first plan (User with a nullable `store_id` + role): that allowed "owner without a store" and needed one password per store. With StoreMember those states cannot be written ("make illegal states unrepresentable").
+  - Login: phone + password → if the user belongs to several stores, a store picker → the chosen `store_id` goes into the JWT; the guard checks the membership still exists.
 - **Category**: id, store_id, name, sort_order
 - **Product**: id, store_id, category_id, name, barcode (optional), price (Int, piasters), unit (piece / kg), image_url, is_available, deleted_at, created_at
 - **Customer**: id, store_id, name, phone, default_address, created_at — `unique(store_id, phone)`
@@ -193,7 +196,7 @@ Done:
 - `@nestjs/config` installed: global `ConfigModule` + `validateEnv` in `src/config/env.validation.ts` (plain function, no library; app refuses to start on missing/invalid vars). `main.ts` reads `PORT` from `ConfigService`.
 - `"strict": true` confirmed in `api/tsconfig.json`.
 - Public GitHub repo `abdulrhman-mustafa/multi-tenancy-supermarket`, branch `main`. He makes commits and pushes by hand (no AI co-author lines); small Conventional Commits.
-- Prisma **7.10.1** set up: `prisma`, `@prisma/client`, `@prisma/adapter-pg`, `pg`, `dotenv`. Config file is `api/prisma7.config.ts` (the name Prisma 7.10's `init` writes; the CLI loads it). Client generated into `api/src/generated/prisma` (git-ignored, lint/prettier-ignored; `postinstall` runs `prisma generate`). Scripts: `db:migrate`, `db:studio`, `db:generate`.
+- Prisma **7.10.1** set up: `prisma`, `@prisma/client`, `@prisma/adapter-pg`, `pg`, `dotenv`. Config file is `api/prisma.config.ts` (`init` named it `prisma7.config.ts`; he renamed it to the standard name). Client generated into `api/src/generated/prisma` (git-ignored, lint/prettier-ignored; `postinstall` runs `prisma generate`). Scripts: `db:migrate`, `db:studio`, `db:generate`.
 - `PrismaService` (extends `PrismaClient` with the `PrismaPg` adapter, URL from `ConfigService`) in a `@Global()` `PrismaModule`. `onModuleInit` runs `SELECT 1`, because with a driver adapter `$connect()` does not open a connection, so bad credentials would only fail on the first request.
 - **`Store` model written by him** and reviewed; first migration `create_store`:
   - `id` uuid v7 (`@default(uuid(7)) @db.Uuid`): avoids enumeration; v7 is time-ordered, so index inserts go to the end. Real protection is still authorization (IDOR), not unguessable ids.
@@ -207,8 +210,19 @@ Done:
   - No `updated_at` for now (his choice; can be added later with a small migration).
 - `class-validator` + `class-transformer` installed; global `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })` in `main.ts`. Checked: an extra `total` field → 400 `property total should not exist`.
 
+- Health: `@nestjs/terminus`, `GET /health` (liveness, no dependencies) and `GET /ready` (Prisma ping, 3 s timeout, 503 when the DB is down). `main.ts`: `enableShutdownHooks()`, listen on `0.0.0.0`. Script `start:deploy` = `prisma migrate deploy && node dist/main`; `.node-version` = 24; `render.yaml` Blueprint at the repo root.
+- Local Postgres upgraded to 18 to match Neon (18.7).
+- `DECISIONS.md` skeleton created (21 decisions; he fills in Why / Trade-off himself).
+
+Deploy status (paused):
+- Neon: project `supermarket`, branch `production`, Frankfurt, Postgres 18, free plan. Use the **direct** connection string (no `-pooler`). Password was rotated after it leaked into a chat.
+- Render: **blocked** — asks for a card that works for foreign payments, which he doesn't have yet. Plan: get a virtual card (Telda / Vodafone Cash / bank) and come back. Make sure the Free ($0) instance is selected; region Frankfurt.
+- Until then, development continues locally.
+
+- **`User` + `StoreMember` written by him** (second migration `create_user_and_store_member`): enum `Role { OWNER, STAFF }`, `role` has no default (a forgotten role must be a compile error, not a silent OWNER), `is_super_admin @default(false)` (least privilege), `@db.Uuid` on the FKs.
+
 Next:
-- Health endpoint + deploy (step 6), then `argon2` and `@nestjs/jwt`.
+- **He writes `Category` and `Product`** (then `Customer`, `Order`, `OrderItem`), then seed data, then `argon2` + `@nestjs/jwt` auth.
 - **He writes the next models himself**: `User`, then `Category`, `Product`, etc.
 
 Open homework:
