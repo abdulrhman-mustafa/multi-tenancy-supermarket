@@ -145,7 +145,7 @@ Principles learned along the way:
 
 ## 7. Tech stack
 
-- **Database**: PostgreSQL 17 (Docker Compose locally).
+- **Database**: PostgreSQL 18 (Docker Compose locally, Neon free plan in production, both 18.x).
 - **Backend**: NestJS 12, ESM (`"type": "module"`, relative imports end with `.js`), Vitest, oxlint, TypeScript strict.
 - **ORM**: Prisma **7** (not 8, not 6): `prisma.config.ts`, `@prisma/adapter-pg` + `pg` required, client generated into the project, `dotenv` needed. Follow the official Prisma NestJS guide; older tutorials/AI answers using Prisma 6 syntax will not work.
 - **Frontend**: Next.js + React Query, one app with `/s/[slug]` (storefront) and `/dashboard` (owner). PWA for the dashboard.
@@ -187,7 +187,7 @@ Done:
 - NestJS 12 project created (ESM + Vitest), folder renamed to `api/`, `Hello World` runs on `localhost:3000`.
 - `@nestjs/observe` and `@nestjs/mau` removed (and the `deploy` script); Observe section removed from `api/AGENTS.md`.
 - Git initialized at the repo root (not inside `api/`), root `.gitignore` (`node_modules/`, `dist/`, `.env`).
-- Docker Desktop installed (WSL 2). `docker-compose.yml` at the root runs PostgreSQL 17 (`supermarket-db`, user/password/db `supermarket`, host port **5433** → container 5432, volume `pgdata`, healthcheck). Host port is 5433 because a native Windows PostgreSQL 18 service already uses 5432.
+- Docker Desktop installed (WSL 2). `docker-compose.yml` at the root runs PostgreSQL 18 (`postgres:18-alpine`, volume mounted at `/var/lib/postgresql` as the 18 image requires; upgraded from 17 to match Neon) (`supermarket-db`, user/password/db `supermarket`, host port **5433** → container 5432, volume `pgdata`, healthcheck). Host port is 5433 because a native Windows PostgreSQL 18 service already uses 5432.
 - `CLAUDE.md` moved to the repo root; `api/CLAUDE.md` only imports `@AGENTS.md` (Nest 12 notes).
 - `api/.env` (ignored) and `api/.env.example` (committed) with `NODE_ENV`, `PORT`, `DATABASE_URL`.
 - `@nestjs/config` installed: global `ConfigModule` + `validateEnv` in `src/config/env.validation.ts` (plain function, no library; app refuses to start on missing/invalid vars). `main.ts` reads `PORT` from `ConfigService`.

@@ -13,7 +13,7 @@ White-label ordering system for small neighborhood supermarkets in rural Egypt.
 ## Repo layout
 - `api/` → NestJS 12 (ESM, Vitest, oxlint). Relative imports end with `.js`.
 - `web/` → Next.js + React Query (not created yet). Storefront at `/s/[slug]`, dashboard at `/dashboard`.
-- `docker-compose.yml` → PostgreSQL 17 for local development.
+- `docker-compose.yml` → PostgreSQL 18 for local development (same major version as production on Neon).
 
 ## Stack decisions
 - PostgreSQL (relational data, money, constraints, transactions). Not MongoDB.
