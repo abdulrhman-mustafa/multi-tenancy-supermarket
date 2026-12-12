@@ -93,10 +93,10 @@ Columns (current version):
   - Changed from the first plan (User with a nullable `store_id` + role): that allowed "owner without a store" and needed one password per store. With StoreMember those states cannot be written ("make illegal states unrepresentable").
   - Login: phone + password → if the user belongs to several stores, a store picker → the chosen `store_id` goes into the JWT; the guard checks the membership still exists.
 - **Category**: id, store_id, name, sort_order
-- **Product**: id, store_id, category_id (optional; composite FK `(category_id, store_id)` → Category, so the category must be in the same store), name, description, price (Int, piasters), unit (free text), image_url, is_available, deleted_at, created_at. **No barcode in the MVP** (DECISIONS 023).
-- **Customer**: id, store_id, name, phone, default_address, created_at — `unique(store_id, phone)`
-- **Order**: id, store_id, customer_id, created_by_user_id (nullable), order_number, status, source (storefront / manual), fulfillment (pickup / delivery), delivery_address, subtotal, delivery_fee, total, notes, created_at — `unique(store_id, order_number)`
-- **OrderItem**: id, order_id, product_id, product_name (snapshot), unit_price (snapshot), quantity, line_total
+- **Product**: id, store_id, category_id (optional; composite FK `(category_id, store_id)` → Category, so the category must be in the same store), name, description, price (Int, piasters; for GRAM products it is the price per kilo, and `line_total = floor(price × grams / 1000)`), unit (free text, for display), unit_type (`PIECE` / `GRAM` / `MILLILITER`), image_url, is_available, deleted_at, created_at. **No barcode in the MVP** (DECISIONS 023).
+- **Customer**: id, store_id, name, phone, default_address, created_at — `unique(store_id, phone)`; `unique(id, store_id)` so orders can reference it with a composite FK
+- **Order**: id, store_id, customer_id (**required**), created_by_user_id (nullable; null = storefront order; `ON DELETE RESTRICT`), order_number, status (`enum Status`: NEW, PREPARING, READY, OUT_FOR_DELIVERY, DELIVERED, CANCELLED; default NEW), source (`enum Source`: WEBSITE, WHATSAPP, PHONE; no default), fulfillment (`enum Fulfillment`: PICKUP, DELIVERY; no default), delivery_address, subtotal, delivery_fee, total, notes, created_at — `unique(store_id, order_number)`, `unique(id, store_id)`; composite FK `(customer_id, store_id)` → Customer
+- **OrderItem**: id, order_id, store_id, product_id, product_name (snapshot), unit_price (snapshot), unit (snapshot), unit_type (snapshot), quantity (Int, in the smallest unit: pieces, grams or millilitres), line_total, created_at — composite FKs `(order_id, store_id)` → Order and `(product_id, store_id)` → Product, so an item can't mix stores; index on `order_id`
 
 An editable diagram exists as `Supermarket Data Model.drawio` (diagrams.net).
 Note: the drawio file was made before `barcode`, `last_order_number`, `deleted_at` and Int money were added — he is updating it himself.
@@ -184,7 +184,7 @@ Working rules: small commits with clear messages, **public** GitHub repo, every 
 
 ---
 
-## 9. Current status (as of 2026-12-10)
+## 9. Current status (as of 2026-12-12)
 
 Done:
 - NestJS 12 project created (ESM + Vitest), folder renamed to `api/`, `Hello World` runs on `localhost:3000`.
@@ -214,20 +214,30 @@ Done:
 - Local Postgres upgraded to 18 to match Neon (18.7).
 - `DECISIONS.md` skeleton created (21 decisions; he fills in Why / Trade-off himself).
 
-Deploy status (paused):
-- Neon: project `supermarket`, branch `production`, Frankfurt, Postgres 18, free plan. Use the **direct** connection string (no `-pooler`). Password was rotated after it leaked into a chat.
-- Render: **blocked** — asks for a card that works for foreign payments, which he doesn't have yet. Plan: get a virtual card (Telda / Vodafone Cash / bank) and come back. Make sure the Free ($0) instance is selected; region Frankfurt.
-- Until then, development continues locally.
+Deploy (live):
+- Render free web service, Frankfurt: https://multi-tenancy-supermarket.onrender.com (`/health`, `/ready`). Created by hand in the dashboard (`render.yaml` is documentation only). Auto-deploys on every push to `main`; `start:deploy` runs `prisma migrate deploy` first, so pushing a migration applies it to Neon.
+- Neon: project `supermarket`, branch `production`, Frankfurt, Postgres 18, free plan. **Direct** connection string (no `-pooler`), stored only in Render's env vars. Password was rotated after it leaked into a chat.
 
-- **`User` + `StoreMember` written by him** (second migration `create_user_and_store_member`): enum `Role { OWNER, STAFF }`, `role` has no default (a forgotten role must be a compile error, not a silent OWNER), `is_super_admin @default(false)` (least privilege), `@db.Uuid` on the FKs.
+- **`User` + `StoreMember` written by him** (migration `create_user_and_store_member`): enum `Role { OWNER, STAFF }`, `role` has no default (a forgotten role must be a compile error, not a silent OWNER), `is_super_admin @default(false)` (least privilege), `@db.Uuid` on the FKs.
+- **`Category` + `Product` written by him** (migration `add_category_and_product`): composite FK `(category_id, store_id)`, `ON DELETE RESTRICT`, `unit` free text, no barcode.
+- **Indexes** (migration `add_store_id_indexes`): `@@index([store_id])` on Product and Category. Order needs none: `unique(store_id, order_number)` already starts with `store_id` (leftmost-prefix rule). StoreMember and Customer are covered by their uniques the same way.
+- **Seed data** (`api/prisma/seed.ts`, `npm run db:seed`, runs with `tsx`): super admin, two stores (Haj Mahmoud: owner + staff, 3 categories, 7 products; Haj Sayed: 1 category, 1 product) to catch tenant leaks. Idempotent (`upsert`). Refuses to run unless `DATABASE_URL` is localhost. All fake users use the password `password123`, hashed with `argon2`.
+- **`Customer` + `Order` + `OrderItem` written by him** (migration `add_customer_order_order_item`), see section 4. Decisions taken while writing them:
+  - Tenant isolation in the database: composite FKs Order → Customer, OrderItem → Order and OrderItem → Product, all on `store_id`.
+  - Enums for status/source/fulfillment; no defaults except `status = NEW` ("fail fast" instead of guessing).
+  - `customer_id` required. Walk-in purchases are out of scope: the system organizes remote orders and is not a POS (so no `IN_PERSON` source).
+  - `created_by_user_id ON DELETE RESTRICT`: an employee who leaves loses their `StoreMember` row, not their `User` row, so order history keeps the author.
+  - Quantities: `enum Unit { PIECE, GRAM, MILLILITER }` as `unit_type` on Product (snapshot on OrderItem); `quantity` is an `Int` in that unit (1.5 kg = 1500). `unit` stays free text for display. Migration `add_unit_type` (local DB was reset and reseeded; Neon had no products).
+- Prisma 7 note: `migrate dev` does **not** run `generate`. Run `npm run db:generate` after every schema change.
+- Local API port is 4000 (3000 is used by another Next.js project on his machine).
 
 Next:
-- **He writes `Category` and `Product`** (then `Customer`, `Order`, `OrderItem`), then seed data, then `argon2` + `@nestjs/jwt` auth.
-- **He writes the next models himself**: `User`, then `Category`, `Product`, etc.
+- Auth: `argon2` (installed) + JWT, login with phone + password.
+- Then tenant guard (store from the token), roles guard, then order creation.
 
 Open homework:
-- Write `DECISIONS.md` in his own words (many decisions above are waiting: uuid v7, is_active, delivery_fee, free_delivery_min null, Int money, timestamptz, no @map, Prisma 7 not 8).
-- Try the constraints in Prisma Studio: a store without `delivery_fee`, two stores with the same `slug`.
-- Update the drawio diagram (barcode, last_order_number, deleted_at, Int money, `unique(store_id, order_number)`).
-- Exercise: design an offers/coupons table (for later).
+- Write `DECISIONS.md` in his own words (Why / Trade-off are still empty for most entries, including the new ones 026–030).
+- Ask the pilot owner: (1) out of 10 orders, how many are calls vs WhatsApp? (2) would customers order from a link with photos and prices? The answer decides whether `PHONE` stays in `Source`.
 - Ask the pilot owner: approximate number of products.
+- Update the drawio diagram (the file `docs/Super_markets.drawio` is no longer in the repo).
+- Exercise: design an offers/coupons table (for later).

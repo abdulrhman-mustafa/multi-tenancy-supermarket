@@ -185,3 +185,41 @@ Format for each: **Decision · Alternatives · Why · Trade-off**.
 - **Alternatives:** Render Postgres (expires after 30 days); a VPS; paid plans.
 - **Why:** <!-- Why deploy before any feature? Why not Render's database? -->
 - **Trade-off:** <!-- Both sleep when idle. Revisit before the pilot store goes live. -->
+
+## 026 — Orders can't mix stores (composite FKs on Customer, Order, OrderItem)
+
+- **Decision:** `OrderItem` has its own `store_id`. Composite FKs: Order `(customer_id, store_id)` → Customer, OrderItem `(order_id, store_id)` → Order, OrderItem `(product_id, store_id)` → Product. Each referenced table has `@@unique([id, store_id])`.
+- **Alternatives:** Plain FKs and check `store_id` only in code; no `store_id` on OrderItem (reach the store through the order).
+- **Why:** <!-- Simulate: order #15 of Haj Mahmoud with Haj Sayed's Coca-Cola. Why was linking only the product not enough? -->
+- **Trade-off:** <!-- An extra column and extra unique indexes. -->
+
+## 027 — Order status, source and fulfillment are enums, with no guessing defaults
+
+- **Decision:** `enum Status` (NEW … CANCELLED, default NEW), `enum Source` (WEBSITE, WHATSAPP, PHONE), `enum Fulfillment` (PICKUP, DELIVERY). `source` and `fulfillment` are required with no default.
+- **Alternatives:** `String` columns; `@default(PICKUP)` / `@default(WHATSAPP)`; only two sources (storefront / manual).
+- **Why:** <!-- "delivry" and null: where do those orders end up? Why is NEW the only safe default? Why split manual into WHATSAPP and PHONE? -->
+- **Trade-off:** <!-- Adding a value needs a migration. PHONE is waiting for the pilot owner's answer. -->
+
+## 028 — Every order has a customer; walk-in sales are out of scope
+
+- **Decision:** `customer_id` is required. No `IN_PERSON` source.
+- **Alternatives:** Nullable `customer_id` for anonymous orders; an `IN_PERSON` source for people buying at the counter.
+- **Why:** <!-- What problem does this project solve? Who would we call when a delivery fails? -->
+- **Trade-off:** <!-- The system is not a POS; counter sales aren't recorded. -->
+
+## 029 — Quantities are integers in the smallest unit (pieces, grams, millilitres)
+
+- **Decision:** `enum Unit { PIECE, GRAM, MILLILITER }` as `unit_type` on Product, copied to OrderItem as a snapshot. `quantity` is an `Int` in that unit (1.5 kg of rice = `1500`). `unit` stays free text for display ("كرتونة 30").
+  The price of a GRAM product is per kilo; `line_total = floor(price × grams / 1000)`.
+- **Alternatives:** Whole pieces only for the MVP (first chosen, then changed the same day); `Decimal` quantity; `String` quantity; KILOGRAM and LITER values in the enum.
+- **Why:** Not `String`, because you can't calculate the price with it.
+  <!-- Why did you change your mind and add grams now? Why only the smallest units (GRAM, not KILOGRAM)? Why snapshot unit_type on OrderItem? -->
+- **Why (price per kilo, rounding down):** Round down (`floor`) so the customer wins, and we stay fair with them.
+- **Trade-off:** <!-- The shop loses up to 1 piaster per weighed item. Where must this rule live so the storefront and the server always show the same total? -->
+
+## 030 — Who created an order is kept forever (created_by_user_id ON DELETE RESTRICT)
+
+- **Decision:** `Order.created_by_user_id` is nullable (null = storefront order) with `onDelete: Restrict`. When an employee leaves, delete their `StoreMember` row, not their `User`.
+- **Alternatives:** Prisma's default for optional relations (`ON DELETE SET NULL`); no `created_by_user_id` column.
+- **Why:** So if an employee is removed, we still know who created each order.
+- **Trade-off:** Users who created orders can never be deleted from the database.
