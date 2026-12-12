@@ -17,6 +17,26 @@ enum Role {
   STAFF
 }
 
+enum Status {
+  NEW
+  PREPARING
+  READY
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum Fulfillment {
+  PICKUP
+  DELIVERY
+}
+
+enum Source {
+  WEBSITE
+  WHATSAPP
+  PHONE
+}
+
 model User {
   id             String        @id @default(uuid(7)) @db.Uuid
   name           String
@@ -25,6 +45,7 @@ model User {
   created_at     DateTime      @default(now()) @db.Timestamptz(3)
   is_super_admin Boolean       @default(false)
   storeMembers   StoreMember[]
+  orders         Order[]
 }
 
 model Store {
@@ -42,6 +63,9 @@ model Store {
   storeMembers      StoreMember[]
   categories        Category[]
   products          Product[]
+  customers         Customer[]
+  orders            Order[]
+  orderItems        OrderItem[]
 }
 
 model StoreMember {
@@ -57,20 +81,22 @@ model StoreMember {
 }
 
 model Product {
-  id           String    @id @default(uuid(7)) @db.Uuid
-  store_id     String    @db.Uuid
-  store        Store     @relation(fields: [store_id], references: [id])
-  category_id  String?   @db.Uuid
+  id           String      @id @default(uuid(7)) @db.Uuid
+  store_id     String      @db.Uuid
+  store        Store       @relation(fields: [store_id], references: [id])
+  category_id  String?     @db.Uuid
   name         String
   description  String?
   price        Int
   unit         String
   image_url    String?
-  is_available Boolean   @default(true)
-  created_at   DateTime  @default(now()) @db.Timestamptz(3)
-  deleted_at   DateTime? @db.Timestamptz(3)
-  category     Category? @relation(fields: [category_id, store_id], references: [id, store_id])
+  is_available Boolean     @default(true)
+  created_at   DateTime    @default(now()) @db.Timestamptz(3)
+  deleted_at   DateTime?   @db.Timestamptz(3)
+  category     Category?   @relation(fields: [category_id, store_id], references: [id, store_id])
+  orderItems   OrderItem[]
 
+  @@unique([id, store_id])
   @@index([store_id])
 }
 
@@ -85,4 +111,60 @@ model Category {
 
   @@unique([id, store_id])
   @@index([store_id])
+}
+
+model Customer {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  store_id        String   @db.Uuid
+  name            String
+  phone           String
+  default_address String?
+  created_at      DateTime @default(now()) @db.Timestamptz(3)
+  store           Store    @relation(fields: [store_id], references: [id])
+  orders          Order[]
+
+  @@unique([store_id, phone])
+  @@unique([id, store_id])
+}
+
+model Order {
+  id                 String      @id @default(uuid(7)) @db.Uuid
+  store_id           String      @db.Uuid
+  store              Store       @relation(fields: [store_id], references: [id])
+  customer_id        String      @db.Uuid
+  customer           Customer    @relation(fields: [customer_id, store_id], references: [id, store_id])
+  created_by_user_id String?     @db.Uuid
+  user               User?       @relation(fields: [created_by_user_id], references: [id], onDelete: Restrict)
+  order_number       Int
+  status             Status      @default(NEW)
+  source             Source
+  fulfillment        Fulfillment
+  delivery_address   String?
+  subtotal           Int
+  delivery_fee       Int
+  total              Int
+  notes              String?
+  created_at         DateTime    @default(now()) @db.Timestamptz(3)
+  orderItems         OrderItem[]
+
+  @@unique([store_id, order_number])
+  @@unique([id, store_id])
+}
+
+model OrderItem {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  order_id     String   @db.Uuid
+  order        Order    @relation(fields: [order_id, store_id], references: [id, store_id])
+  store_id     String   @db.Uuid
+  store        Store    @relation(fields: [store_id], references: [id])
+  product_id   String   @db.Uuid
+  product      Product  @relation(fields: [product_id, store_id], references: [id, store_id])
+  product_name String
+  quantity     Int
+  unit_price   Int
+  unit         String
+  line_total   Int
+  created_at   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([order_id])
 }
