@@ -6,6 +6,7 @@ export interface Env {
   NODE_ENV: 'development' | 'test' | 'production';
   PORT: number;
   DATABASE_URL: string;
+  JWT_SECRET: string;
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -33,6 +34,13 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     errors.push('DATABASE_URL is required and must start with postgresql://');
   }
 
+  // Signs every access token. Anyone who knows it can forge a token for any
+  // user, so it must be long and random (HS256 needs at least 32 bytes).
+  const jwtSecret = raw.JWT_SECRET;
+  if (typeof jwtSecret !== 'string' || jwtSecret.length < 32) {
+    errors.push('JWT_SECRET is required and must be at least 32 characters');
+  }
+
   if (errors.length > 0) {
     throw new Error(`Invalid environment variables:\n- ${errors.join('\n- ')}`);
   }
@@ -41,5 +49,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     NODE_ENV: nodeEnv as Env['NODE_ENV'],
     PORT: port,
     DATABASE_URL: databaseUrl as string,
+    JWT_SECRET: jwtSecret as string,
   };
 }
