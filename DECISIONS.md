@@ -223,3 +223,17 @@ Format for each: **Decision · Alternatives · Why · Trade-off**.
 - **Alternatives:** Prisma's default for optional relations (`ON DELETE SET NULL`); no `created_by_user_id` column.
 - **Why:** So if an employee is removed, we still know who created each order.
 - **Trade-off:** Users who created orders can never be deleted from the database.
+
+## 031 — Auth with @nestjs/jwt + argon2, written by hand
+
+- **Decision:** `@nestjs/jwt` for signing tokens, `argon2` for passwords; login, store selection, refresh and guards written by hand.
+- **Alternatives:** `@nestjs/authentication` + `@nestjs/authorization` (first-party, version 0.1, refresh rotation built in, scrypt hashing); Passport.
+- **Why:** <!-- Your words: "to understand every line, and it's proven". -->
+- **Trade-off:** <!-- More code to write and test; refresh-token rotation and reuse detection are on you. -->
+
+## 032 — Short access token, stored refresh token
+
+- **Decision:** Access token lives `JWT_ACCESS_TTL_SECONDS` (900 s), is never stored and can't be revoked. Refresh token is long, random, stored as a SHA-256 hash in `RefreshToken` with `store_id`, `expires_at` and `revoked_at`.
+- **Alternatives:** One long-lived access token (e.g. 1 day); refresh token as a JWT with no table; delete revoked rows instead of `revoked_at`; argon2 for the refresh token hash.
+- **Why:** <!-- The stolen phone: how do you lock it out? Why SHA-256 and not argon2 here? -->
+- **Trade-off:** <!-- A database lookup on every refresh; a stolen access token still works for up to 15 minutes. -->

@@ -231,8 +231,17 @@ Deploy (live):
 - Prisma 7 note: `migrate dev` does **not** run `generate`. Run `npm run db:generate` after every schema change.
 - Local API port is 4000 (3000 is used by another Next.js project on his machine).
 
-Next:
-- Auth: `argon2` (installed) + JWT, login with phone + password.
+- **Auth, in progress** (as of 2026-12-12):
+  - Library: `@nestjs/jwt` + `argon2` (his choice over the new `@nestjs/authentication` 0.1: proven, and he wants to understand every line).
+  - `RefreshToken` model written by him (migration `add_refresh_token`): `user_id`, `store_id` (nullable: the super admin has no store), `token_hash` (`@unique`; SHA-256 of a long random token, not the token itself), `expires_at`, `revoked_at` (mark, don't delete: keeps history and lets us detect reuse). Both FKs `ON DELETE RESTRICT` (SET NULL on `store_id` would turn a staff token into a store-less, super-admin-looking token).
+  - Env: `JWT_SECRET` (≥ 32 chars; `.env.example` has `change-me` on purpose so a copied example fails validation) and `JWT_ACCESS_TTL_SECONDS` (900 = 15 minutes, no default). Both are set in Render too, with a different secret from local.
+  - `src/auth/auth.module.ts` written by him: `JwtModule.registerAsync` with `ConfigService<Env, true>` + `{ infer: true }`; registered in `AppModule`.
+  - Design agreed for login (he writes it): login only checks phone + password, never creates users (users are created by the super admin / owner). One message and 401 for "unknown phone" and "wrong password" (user enumeration). Always run `argon2.verify`, against a dummy hash when the phone is unknown (timing attack). Never infer super admin from a missing `store_id`; check `user.is_super_admin`.
+  - Store selection: after login, a user with several stores picks one; the server checks a `StoreMember` row exists for (user, store) before issuing a token for that store, and reads the role from that row.
+
+Next (where we stopped):
+- **He writes `src/auth/dto/login.dto.ts`** (`phone`, `password` with class-validator). Open questions for him: what does an Egyptian phone look like; does login need a minimum password length, or does that belong to user creation?
+- Then `auth.service.ts` (login logic above), then `auth.controller.ts` (`POST /auth/login`, 200 not 201), then store selection, refresh (rotate + `revoked_at`), logout.
 - Then tenant guard (store from the token), roles guard, then order creation.
 
 Open homework:
