@@ -117,6 +117,7 @@ async function main() {
           name: 'بيبسي',
           price: 1500,
           unit: 'كانز 330 مل',
+          unit_type: 'PIECE',
         },
         {
           store_id: mahmoud.id,
@@ -124,6 +125,7 @@ async function main() {
           name: 'مياه معدنية',
           price: 700,
           unit: 'زجاجة 1.5 لتر',
+          unit_type: 'PIECE',
         },
         {
           store_id: mahmoud.id,
@@ -131,6 +133,7 @@ async function main() {
           name: 'لبن',
           price: 3800,
           unit: 'كرتونة 1 لتر',
+          unit_type: 'PIECE',
         },
         // is_available: false = temporarily out of stock
         {
@@ -139,6 +142,8 @@ async function main() {
           name: 'جبنة بيضاء',
           price: 9000,
           unit: 'كيلو',
+          // Sold loose by weight: order quantity is in grams
+          unit_type: 'GRAM',
           is_available: false,
         },
         {
@@ -147,6 +152,7 @@ async function main() {
           name: 'رز',
           price: 3500,
           unit: 'كيلو',
+          unit_type: 'GRAM',
         },
         {
           store_id: mahmoud.id,
@@ -154,9 +160,16 @@ async function main() {
           name: 'بيض',
           price: 18000,
           unit: 'كرتونة 30',
+          unit_type: 'PIECE',
         },
         // A product with no category
-        { store_id: mahmoud.id, name: 'كيس بلاستيك', price: 100, unit: 'قطعة' },
+        {
+          store_id: mahmoud.id,
+          name: 'كيس بلاستيك',
+          price: 100,
+          unit: 'قطعة',
+          unit_type: 'PIECE',
+        },
       ],
     });
   }
@@ -172,6 +185,7 @@ async function main() {
         name: 'كوكاكولا',
         price: 1500,
         unit: 'كانز 330 مل',
+        unit_type: 'PIECE',
       },
     });
   }

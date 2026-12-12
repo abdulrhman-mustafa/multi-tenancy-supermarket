@@ -37,6 +37,12 @@ enum Source {
   PHONE
 }
 
+enum Unit {
+  PIECE
+  GRAM
+  MILLILITER
+}
+
 model User {
   id             String        @id @default(uuid(7)) @db.Uuid
   name           String
@@ -89,6 +95,7 @@ model Product {
   description  String?
   price        Int
   unit         String
+  unit_type    Unit
   image_url    String?
   is_available Boolean     @default(true)
   created_at   DateTime    @default(now()) @db.Timestamptz(3)
@@ -165,6 +172,7 @@ model OrderItem {
   unit         String
   line_total   Int
   created_at   DateTime @default(now()) @db.Timestamptz(3)
+  unit_type    Unit
 
   @@index([order_id])
 }
