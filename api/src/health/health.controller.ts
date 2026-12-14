@@ -5,6 +5,7 @@ import {
   PrismaHealthIndicator,
 } from '@nestjs/terminus';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { Public } from '../auth/public.decorator.js';
 
 @Controller()
 export class HealthController {
@@ -16,6 +17,7 @@ export class HealthController {
 
   // Liveness: "is the process alive?" No dependencies on purpose:
   // if the database is down, restarting the app would not fix it.
+  @Public()
   @Get('health')
   live() {
     return { status: 'ok' };
@@ -24,6 +26,7 @@ export class HealthController {
   // Readiness: "can the app serve real requests?" Checks the database.
   // 503 when a check fails. 3s timeout because a free Neon database
   // can take a moment to wake up from scale-to-zero.
+  @Public()
   @Get('ready')
   @HealthCheck()
   ready() {
