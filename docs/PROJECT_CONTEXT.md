@@ -184,7 +184,7 @@ Working rules: small commits with clear messages, **public** GitHub repo, every 
 
 ---
 
-## 9. Current status (as of 2026-12-12)
+## 9. Current status (as of 2026-12-14)
 
 Done:
 - NestJS 12 project created (ESM + Vitest), folder renamed to `api/`, `Hello World` runs on `localhost:3000`.
@@ -231,21 +231,31 @@ Deploy (live):
 - Prisma 7 note: `migrate dev` does **not** run `generate`. Run `npm run db:generate` after every schema change.
 - Local API port is 4000 (3000 is used by another Next.js project on his machine).
 
-- **Auth, in progress** (as of 2026-12-12):
+- **Auth: login, store selection and the global guard are done** (as of 2026-12-14; refresh/logout still to do):
   - Library: `@nestjs/jwt` + `argon2` (his choice over the new `@nestjs/authentication` 0.1: proven, and he wants to understand every line).
-  - `RefreshToken` model written by him (migration `add_refresh_token`): `user_id`, `store_id` (nullable: the super admin has no store), `token_hash` (`@unique`; SHA-256 of a long random token, not the token itself), `expires_at`, `revoked_at` (mark, don't delete: keeps history and lets us detect reuse). Both FKs `ON DELETE RESTRICT` (SET NULL on `store_id` would turn a staff token into a store-less, super-admin-looking token).
+  - `RefreshToken` model written by him (migration `add_refresh_token`): `user_id`, `store_id` (nullable: the super admin has no store), `token_hash` (`@unique`; SHA-256 of a long random token, not the token itself), `expires_at`, `revoked_at` (mark, don't delete: keeps history and lets us detect reuse). Both FKs `ON DELETE RESTRICT`. Not used yet.
   - Env: `JWT_SECRET` (≥ 32 chars; `.env.example` has `change-me` on purpose so a copied example fails validation) and `JWT_ACCESS_TTL_SECONDS` (900 = 15 minutes, no default). Both are set in Render too, with a different secret from local.
-  - `src/auth/auth.module.ts` written by him: `JwtModule.registerAsync` with `ConfigService<Env, true>` + `{ infer: true }`; registered in `AppModule`.
-  - Design agreed for login (he writes it): login only checks phone + password, never creates users (users are created by the super admin / owner). One message and 401 for "unknown phone" and "wrong password" (user enumeration). Always run `argon2.verify`, against a dummy hash when the phone is unknown (timing attack). Never infer super admin from a missing `store_id`; check `user.is_super_admin`.
-  - Store selection: after login, a user with several stores picks one; the server checks a `StoreMember` row exists for (user, store) before issuing a token for that store, and reads the role from that row.
+  - `src/common/phone.ts`: `normalizePhone` (Arabic/Persian digits → English, strips spaces/dashes and `+20`/`0020`/`20`, returns local `01XXXXXXXXX` or `null`); 15 tests written by him (TDD). Used by `LoginDto` via `@Transform`, so the rule lives in one place.
+  - `src/common/password.ts`: `hashPassword` / `verifyPassword(hash, plain)` with argon2.
+  - `POST /auth/login` (200, `@Public()`): checks phone + password, never creates users. One message and 401 for "unknown phone" and "wrong password" (user enumeration); always runs `argon2.verify`, against a dummy hash when the phone is unknown (timing attack). Then:
+    - super admin → 403 (no admin panel yet); 0 stores → 403;
+    - 1 store → `{ accessToken }` = `{ sub, type: "access", store_id }` (no `role`, decision 034);
+    - 2+ stores → `{ selectionToken, stores }`; selection token = `{ sub, type: "store_selection" }`, 5 minutes (decision 035).
+  - `POST /auth/select-store` (200, `@Public()` because the global guard only accepts access tokens): checks the Bearer header, `verifyAsync`, `type === store_selection`, then the `StoreMember` row for (`sub`, `storeId`). Not a member or unknown store → the same 403 (no store enumeration). Issues the access token with `store_id` from the membership row.
+  - Token types live in `src/auth/token-type.ts` (`TOKEN_TYPE`); the access token is signed only in `AuthService.signAccessToken` (DRY).
+  - **Global `AuthGuard`** (`APP_GUARD` in `AuthModule`, secure by default) + `@Public()` (`src/auth/public.decorator.ts`, `SetMetadata`). Open routes: `login`, `select-store`, `/health`, `/ready`. The guard: Bearer header → `verifyAsync` → `type === access` → loads `StoreMember` for (`sub`, `store_id`) on every request (the database decides, decision 034); a removed member gets **401** so the app sends them back to login. Sets `request.user = { userId, storeId, role }`. Wrong token type → 401 (token confusion).
+  - e2e test: `GET /` without a token → 401 (negative test for secure by default).
+  - Seed now also has Haj Mahmoud's second branch (`haj-mahmoud-station`) and a user with no store (`01000000004`, يوسف) to test every login case.
+  - Live on Render: `/ready` 200, protected routes 401 without a token.
 
 Next (where we stopped):
-- **He writes `src/auth/dto/login.dto.ts`** (`phone`, `password` with class-validator). Open questions for him: what does an Egyptian phone look like; does login need a minimum password length, or does that belong to user creation?
-- Then `auth.service.ts` (login logic above), then `auth.controller.ts` (`POST /auth/login`, 200 not 201), then store selection, refresh (rotate + `revoked_at`), logout.
-- Then tenant guard (store from the token), roles guard, then order creation.
+- **Roles guard** (his core code): decide which actions are OWNER-only vs STAFF too, then a `@Roles()` decorator + guard that reads `request.user.role` (403 when not allowed).
+- Then refresh token (rotate, SHA-256 `token_hash`, `revoked_at`, reuse detection) and logout; revoke a member's refresh tokens when they are removed.
+- Then order creation (his core code).
+- Later: the storefront routes are public and pick the store from the slug; they must only return public data (products, prices), never orders or customers.
 
 Open homework:
-- Write `DECISIONS.md` in his own words (Why / Trade-off are still empty for most entries, including the new ones 026–030).
+- Write `DECISIONS.md` in his own words (Why / Trade-off are still empty for most entries; 026–028, 031, 032 Why and the rest of 029 still open). Add a decision for the phone storage format (local `01…`, Arabic digits accepted).
 - Ask the pilot owner: (1) out of 10 orders, how many are calls vs WhatsApp? (2) would customers order from a link with photos and prices? The answer decides whether `PHONE` stays in `Source`.
 - Ask the pilot owner: approximate number of products.
 - Update the drawio diagram (the file `docs/Super_markets.drawio` is no longer in the repo).
