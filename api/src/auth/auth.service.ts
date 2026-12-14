@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Injectable,
   OnModuleInit,
   UnauthorizedException,
@@ -6,6 +7,8 @@ import {
 import { hashPassword, verifyPassword } from '../common/password.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LoginDto } from './dto/login.dto.js';
+import { JwtService } from '@nestjs/jwt';
+import { TOKEN_TYPE } from './token-type.js';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -13,7 +16,10 @@ export class AuthService implements OnModuleInit {
   // password (otherwise the response time tells who is registered).
   private dummyHash: string;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwtService: JwtService,
+  ) {}
 
   async onModuleInit() {
     this.dummyHash = await hashPassword('dummy-password-for-timing');
@@ -33,6 +39,42 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException('Invalid phone or password');
     }
 
-    return { id: user.id, name: user.name };
+    if (user.is_super_admin) {
+      throw new ForbiddenException('Admin panel not built yet');
+    }
+
+    const memberships = await this.prisma.storeMember.findMany({
+      where: { user_id: user.id },
+      select: {
+        store: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+    });
+
+    if (memberships.length === 0) {
+      throw new ForbiddenException('You are not a member of any store');
+    }
+    if (memberships.length === 1) {
+      const accessToken = await this.jwtService.signAsync({
+        sub: user.id,
+        type: TOKEN_TYPE.ACCESS,
+        store_id: memberships[0].store.id,
+      });
+      return { accessToken };
+    }
+    const stores = memberships.map((m) => m.store);
+
+    const selectionToken = await this.jwtService.signAsync(
+      {
+        sub: user.id,
+        type: TOKEN_TYPE.STORE_SELECTION,
+      },
+      { expiresIn: 300 },
+    );
+    return { selectionToken, stores };
   }
 }
