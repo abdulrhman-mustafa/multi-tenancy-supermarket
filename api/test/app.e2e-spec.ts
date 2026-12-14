@@ -17,10 +17,7 @@ describe('AppController (e2e)', () => {
   });
 
   it('GET / without a token is rejected', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(401)
-      .expect(401);
+    return request(app.getHttpServer()).get('/').expect(401);
   });
 
   afterEach(async () => {
