@@ -81,8 +81,31 @@ async function main() {
     },
   });
 
+  // Store 3: Haj Mahmoud's second branch, so he has two stores
+  // (tests the store-selection step of login).
+  const mahmoudBranch = await prisma.store.upsert({
+    where: { slug: 'haj-mahmoud-station' },
+    update: {},
+    create: {
+      name: 'سوبر ماركت الحاج محمود - فرع المحطة',
+      slug: 'haj-mahmoud-station',
+      phone: '01000000001',
+      address: 'شارع المحطة، القرية',
+      delivery_fee: 1000,
+      is_active: true,
+    },
+  });
+
+  // A user with no store at all (e.g. an employee who was removed).
+  await prisma.user.upsert({
+    where: { phone: '01000000004' },
+    update: {},
+    create: { name: 'يوسف', phone: '01000000004', password_hash },
+  });
+
   const memberships = [
     { user_id: owner.id, store_id: mahmoud.id, role: 'OWNER' as const },
+    { user_id: owner.id, store_id: mahmoudBranch.id, role: 'OWNER' as const },
     { user_id: staff.id, store_id: mahmoud.id, role: 'STAFF' as const },
     { user_id: otherOwner.id, store_id: sayed.id, role: 'OWNER' as const },
   ];
