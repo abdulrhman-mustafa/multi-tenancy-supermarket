@@ -356,4 +356,4 @@ Format for each: **Decision · Alternatives · Why · Trade-off**.
   - **OWNER only:** add, edit (price) and delete products; add and edit categories; sales reports; store settings (delivery fee, store info); add or remove staff.
 - **Alternatives:** STAFF can do everything except staff and settings; one role only (everyone is OWNER).
 - **Why:** So Ahmed can't play with prices and products. Daily work (orders, out of stock) must not stop when Haj Mahmoud is away, so STAFF keeps those.
-- **Trade-off:** _(write it: when Haj Mahmoud is away and a price is wrong, what happens?)_
+- **Trade-off:** If a price is wrong while Haj Mahmoud is away, Ahmed can't fix it, and every order at the wrong price is a big loss. Workaround: Ahmed marks the product as out of stock (`is_available`) until the owner fixes the price.
