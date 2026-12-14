@@ -1,6 +1,7 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Headers, HttpCode, Post } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
+import { SelectStoreDto } from './dto/select-store.dto.js';
 
 @Controller('auth')
 export class AuthController {
@@ -9,5 +10,14 @@ export class AuthController {
   @Post('login')
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  @HttpCode(200)
+  @Post('select-store')
+  selectStore(
+    @Body() dto: SelectStoreDto,
+    @Headers('authorization') authorization: string,
+  ) {
+    return this.authService.selectStore(authorization, dto);
   }
 }
