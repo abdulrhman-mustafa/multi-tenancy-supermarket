@@ -8,6 +8,7 @@ export interface Env {
   DATABASE_URL: string;
   JWT_SECRET: string;
   JWT_ACCESS_TTL_SECONDS: number;
+  JWT_REFRESH_TTL_DAYS: number;
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -48,6 +49,14 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       )}")`,
     );
   }
+  const jwtRefreshTtlDays = Number(raw.JWT_REFRESH_TTL_DAYS);
+  if (!Number.isInteger(jwtRefreshTtlDays) || jwtRefreshTtlDays <= 0) {
+    errors.push(
+      `JWT_REFRESH_TTL_DAYS must be an integer (got "${String(
+        raw.JWT_REFRESH_TTL_DAYS,
+      )}")`,
+    );
+  }
 
   if (errors.length > 0) {
     throw new Error(`Invalid environment variables:\n- ${errors.join('\n- ')}`);
@@ -59,5 +68,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     DATABASE_URL: databaseUrl as string,
     JWT_SECRET: jwtSecret as string,
     JWT_ACCESS_TTL_SECONDS: jwtAccessTtlSeconds,
+    JWT_REFRESH_TTL_DAYS: jwtRefreshTtlDays,
   };
 }

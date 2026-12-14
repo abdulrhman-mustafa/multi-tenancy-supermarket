@@ -4,12 +4,18 @@ import {
   OnModuleInit,
   UnauthorizedException,
 } from '@nestjs/common';
-import { hashPassword, verifyPassword } from '../common/password.js';
+import { hashPassword, verifyPassword } from '../common/hash-password.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { JwtService } from '@nestjs/jwt';
 import { TOKEN_TYPE } from './token-type.js';
 import { SelectStoreDto } from './dto/select-store.dto.js';
+import {
+  generateRefreshToken,
+  hashToken,
+} from '../common/hash-generate-token.js';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../config/env.validation.js';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -20,6 +26,7 @@ export class AuthService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async onModuleInit() {
@@ -60,7 +67,7 @@ export class AuthService implements OnModuleInit {
       throw new ForbiddenException('You are not a member of any store');
     }
     if (memberships.length === 1) {
-      return this.signAccessToken(user.id, memberships[0].store.id);
+      return this.issueTokens(user.id, memberships[0].store.id);
     }
     const stores = memberships.map((m) => m.store);
 
@@ -101,16 +108,31 @@ export class AuthService implements OnModuleInit {
       throw new ForbiddenException('You are not a member of this store');
     }
 
-    return this.signAccessToken(payload.sub, membership.store_id);
+    return this.issueTokens(payload.sub, membership.store_id);
   }
 
-  private async signAccessToken(userId: string, storeId: string) {
+  private async issueTokens(userId: string, storeId: string) {
     const accessToken = await this.jwtService.signAsync({
       sub: userId,
       type: TOKEN_TYPE.ACCESS,
       store_id: storeId,
     });
 
-    return { accessToken };
+    const refreshToken = generateRefreshToken();
+
+    const days = this.config.get('JWT_REFRESH_TTL_DAYS', { infer: true });
+
+    const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+
+    await this.prisma.refreshToken.create({
+      data: {
+        user_id: userId,
+        store_id: storeId,
+        token_hash: hashToken(refreshToken),
+        expires_at: expiresAt,
+      },
+    });
+
+    return { accessToken, refreshToken };
   }
 }
