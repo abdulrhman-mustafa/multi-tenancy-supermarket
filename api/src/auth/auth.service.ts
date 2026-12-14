@@ -16,6 +16,7 @@ import {
 } from '../common/hash-generate-token.js';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.validation.js';
+import { RefreshDto } from './dto/refresh.dto.js';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -109,6 +110,66 @@ export class AuthService implements OnModuleInit {
     }
 
     return this.issueTokens(payload.sub, membership.store_id);
+  }
+
+  async refresh(dto: RefreshDto) {
+    const tokenHash = hashToken(dto.refreshToken);
+    const stored = await this.prisma.refreshToken.findUnique({
+      where: {
+        token_hash: tokenHash,
+      },
+    });
+
+    if (!stored) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    if (stored.revoked_at) {
+      await this.prisma.refreshToken.updateMany({
+        where: { user_id: stored.user_id, revoked_at: null },
+        data: { revoked_at: new Date() },
+      });
+      throw new UnauthorizedException('Refresh token reuse detected');
+    }
+
+    if (stored.expires_at < new Date()) {
+      throw new UnauthorizedException('Refresh token expired');
+    }
+
+    if (!stored.store_id) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    const membership = await this.prisma.storeMember.findUnique({
+      where: {
+        user_id_store_id: {
+          user_id: stored.user_id,
+          store_id: stored.store_id,
+        },
+      },
+    });
+
+    if (!membership) {
+      throw new UnauthorizedException(
+        'You are no longer a member of this store',
+      );
+    }
+
+    const result = await this.prisma.refreshToken.updateMany({
+      where: { id: stored.id, revoked_at: null },
+      data: { revoked_at: new Date() },
+    });
+
+    if (result.count === 0) {
+      await this.prisma.refreshToken.updateMany({
+        where: { user_id: stored.user_id, revoked_at: null },
+        data: { revoked_at: new Date() },
+      });
+
+      throw new UnauthorizedException('Refresh token reuse detected');
+    }
+
+    return this.issueTokens(stored.user_id, stored.store_id);
   }
 
   private async issueTokens(userId: string, storeId: string) {
