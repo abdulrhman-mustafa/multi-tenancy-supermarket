@@ -125,10 +125,7 @@ export class AuthService implements OnModuleInit {
     }
 
     if (stored.revoked_at) {
-      await this.prisma.refreshToken.updateMany({
-        where: { user_id: stored.user_id, revoked_at: null },
-        data: { revoked_at: new Date() },
-      });
+      await this.revokeAllForUser(stored.user_id);
       throw new UnauthorizedException('Refresh token reuse detected');
     }
 
@@ -161,10 +158,7 @@ export class AuthService implements OnModuleInit {
     });
 
     if (result.count === 0) {
-      await this.prisma.refreshToken.updateMany({
-        where: { user_id: stored.user_id, revoked_at: null },
-        data: { revoked_at: new Date() },
-      });
+      await this.revokeAllForUser(stored.user_id);
 
       throw new UnauthorizedException('Refresh token reuse detected');
     }
@@ -195,5 +189,12 @@ export class AuthService implements OnModuleInit {
     });
 
     return { accessToken, refreshToken };
+  }
+
+  private async revokeAllForUser(userId: string) {
+    await this.prisma.refreshToken.updateMany({
+      where: { user_id: userId, revoked_at: null },
+      data: { revoked_at: new Date() },
+    });
   }
 }
