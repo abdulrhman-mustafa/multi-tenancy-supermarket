@@ -346,3 +346,14 @@ Format for each: **Decision · Alternatives · Why · Trade-off**.
 - **Alternatives:** Always ask for the store (even with one store); send `storeId` with the phone and password in one request; no temporary token (select-store trusts the `storeId` alone).
 - **Why:** Ahmed gets a token right away, and Haj Mahmoud chooses the store first. The temporary token proves he entered the right password, and `type` stops it from being used as an access token (token confusion).
 - **Trade-off:** More work on both sides. The mobile app needs a store-selection screen, and owners with more than one store make one extra request to log in. The server needs one more endpoint (`select-store`) and a second token type that every guard must check, so more code to write and test.
+
+---
+
+## 036 — What STAFF can do vs OWNER only (least privilege)
+
+- **Decision:**
+  - **STAFF and OWNER:** see orders, change an order's status, cancel an order, enter a WhatsApp/phone order by hand, mark a product as temporarily out of stock (`is_available`).
+  - **OWNER only:** add, edit (price) and delete products; add and edit categories; sales reports; store settings (delivery fee, store info); add or remove staff.
+- **Alternatives:** STAFF can do everything except staff and settings; one role only (everyone is OWNER).
+- **Why:** So Ahmed can't play with prices and products. Daily work (orders, out of stock) must not stop when Haj Mahmoud is away, so STAFF keeps those.
+- **Trade-off:** _(write it: when Haj Mahmoud is away and a price is wrong, what happens?)_
