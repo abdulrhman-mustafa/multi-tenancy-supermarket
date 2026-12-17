@@ -8,7 +8,6 @@ import { APP_GUARD } from '@nestjs/core';
 import { AuthGuard } from './guards/auth.guard.js';
 import { RolesGuard } from './guards/roles.guard.js';
 
-
 @Module({
   imports: [
     JwtModule.registerAsync({
