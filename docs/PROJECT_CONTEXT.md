@@ -5,25 +5,10 @@
 
 ---
 
-## 1. About the developer (and why this project exists)
+## 1. Why this project exists
 
-- Abdulrahman, 22, Egypt. IT / Software Engineering student (Borg El Arab Technological University).
-- 1–2 years of real work experience. Currently employed (got the job through freelance projects on Mostaql), works with real clients.
-- Stack at work: **Next.js + React Query** (frontend), **NestJS** (backend).
-- Main problem he described: he relies heavily on AI to write code and feels he has stopped learning.
-  Before AI, the work itself made him better; now AI does the work and he only reviews.
-  He wants to **think and talk as a software engineer**, understand the trade-offs between options, and answer questions without going back to AI.
-- Diagnosis from the mentoring: his **thinking is sound** (he often reaches the right idea on his own).
-  What is missing is **knowledge of named concepts and tools** (soft delete, optimistic locking, float precision, IDOR...). That gap is closed by practice and study.
-- Goals: a stable job with a good salary + freelance on the side, maybe a startup later.
-  The CV needs 1–2 **solid** projects that solve real problems. This project is the first one.
-
-### How AI should help on this project
-- Act as a **reviewer and tutor** for the core logic, not as the author.
-- Ask him what he thinks **before** proposing a solution. Explain the "why" and the trade-offs.
-- He should be able to explain every line he commits.
-- Setup, config and boilerplate can be written by AI (with explanations).
-- Core parts he writes himself: Prisma schema, tenant scoping, roles guard, order creation, order status changes.
+- A real problem: small neighborhood supermarkets in rural Egypt take most orders by WhatsApp and phone, and lose track of them at peak time (after Maghrib).
+- Built as a portfolio project with one real pilot shop owner, to solve that problem end to end (API, dashboard, storefront).
 
 ---
 
@@ -184,7 +169,7 @@ Working rules: small commits with clear messages, **public** GitHub repo, every 
 
 ---
 
-## 9. Current status (as of 2026-12-14)
+## 9. Current status (as of 2026-12-17)
 
 Done:
 - NestJS 12 project created (ESM + Vitest), folder renamed to `api/`, `Hello World` runs on `localhost:3000`.
@@ -248,15 +233,36 @@ Deploy (live):
   - Seed now also has Haj Mahmoud's second branch (`haj-mahmoud-station`) and a user with no store (`01000000004`, يوسف) to test every login case.
   - Live on Render: `/ready` 200, protected routes 401 without a token.
 
-Next (where we stopped):
-- **Roles guard** (his core code): decide which actions are OWNER-only vs STAFF too, then a `@Roles()` decorator + guard that reads `request.user.role` (403 when not allowed).
-- Then refresh token (rotate, SHA-256 `token_hash`, `revoked_at`, reuse detection) and logout; revoke a member's refresh tokens when they are removed.
-- Then order creation (his core code).
-- Later: the storefront routes are public and pick the store from the slug; they must only return public data (products, prices), never orders or customers.
+- **Roles guard** (Mon 2026-12-14): `@Roles()` decorator + global `RolesGuard` (after `AuthGuard`), **deny by default**: a protected route without `@Roles()` → 403. Reads `request.user.role` (from the database, decision 034). Decision 036: what STAFF can do vs OWNER only.
+- **Refresh tokens** (Mon 2026-12-14): login and select-store return `{ accessToken, refreshToken }`. Refresh token = `randomBytes(32)` base64url; only its SHA-256 is stored (`src/common/hash-generate-token.ts`); lifetime `JWT_REFRESH_TTL_DAYS` (env, validated). `POST /auth/refresh` (`@Public()`): not found → 401; already revoked → revoke all the user's tokens (reuse detection) → 401; expired → 401; no longer a member → 401; then rotation with an atomic `updateMany ... where revoked_at: null` (count 0 → reuse) and new tokens.
+  For now the refresh token travels in the JSON body; moving it to an `httpOnly` cookie is on the "later" list (with the frontend and the domain decision).
+- **Logout** (Thu 2026-12-17): `POST /auth/logout` (`@Public()`, 204, no body): hashes the sent refresh token and sets `revoked_at` with one `updateMany ... where revoked_at: null` (idempotent; same answer for unknown/already revoked tokens, so nothing leaks). A refresh with a logged-out token is treated as reuse.
+- Guards and decorators moved into `src/auth/guards/` and `src/auth/decorators/`.
 
-Open homework:
-- Write `DECISIONS.md` in his own words (Why / Trade-off are still empty for most entries; 026–028, 031, 032 Why and the rest of 029 still open). Add a decision for the phone storage format (local `01…`, Arabic digits accepted).
-- Ask the pilot owner: (1) out of 10 orders, how many are calls vs WhatsApp? (2) would customers order from a link with photos and prices? The answer decides whether `PHONE` stays in `Source`.
-- Ask the pilot owner: approximate number of products.
-- Update the drawio diagram (the file `docs/Super_markets.drawio` is no longer in the repo).
-- Exercise: design an offers/coupons table (for later).
+---
+
+## 10. Next micro-steps (in order, one at a time)
+
+1. **Rate limiting on `POST /auth/login`** with `@nestjs/throttler`, set up from the official NestJS docs.
+2. **Auth done.** Then the first slice: **categories** for the logged-in store (list, create, rename, delete rules), one endpoint per micro-step, then products.
+
+## 11. "Later" list (do not build now)
+
+- Refresh token in an `httpOnly` cookie instead of the JSON body (needs frontend + same-site domain: `app.com` + `api.app.com`, or a Next.js proxy). Access token in memory only.
+- Store status beyond `is_active` (setup / active / suspended). For now `is_active` only means "storefront visible to customers"; the dashboard works for members.
+- Delete expired/revoked refresh tokens (cleanup job).
+- `@CurrentUser()` decorator and a type for `request.user` (when the first real controller needs it).
+- Move Bearer parsing for the selection token out of `AuthService` (the service should not read HTTP headers).
+- Test for `+20 010...` input in `normalizePhone`.
+- CHECK constraints (price ≥ 0, quantity > 0, delivery orders need an address).
+- Index on `RefreshToken.user_id`.
+- Custom domains / subdomains per store (path `/s/[slug]` is enough; shops won't pay for domains). Keep the QR URL stable forever.
+- Move the API off Render free before the pilot (sleeps after 15 min, ~1 min to wake).
+- Offers/coupons, barcode + shared catalog, feature flags, admin panel.
+
+## 12. Open homework
+
+- Ask the pilot owner: how many orders are calls vs WhatsApp; would customers order from a link; approximate number of products; how much would he pay per month (don't say a number first).
+- Decision for the phone storage format (local `01…`, Arabic digits accepted) — he writes it.
+- Decision for the storefront URL (path `/s/[slug]`, stable QR) — he writes it.
+- Update the drawio diagram (`docs/Super_markets.drawio`).

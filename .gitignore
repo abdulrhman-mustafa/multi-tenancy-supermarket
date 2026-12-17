@@ -1,3 +1,7 @@
 node_modules/
 dist/
 .env
+
+
+/docs/NEW_CHAT_CONTEXT.md
+/docs/MENTOR.md

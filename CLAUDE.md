@@ -33,20 +33,19 @@ White-label ordering system for small neighborhood supermarkets in rural Egypt.
 - Never trust the client: the server computes prices, totals and delivery fees from the database and validates that products belong to the store, are not deleted and are available, and that quantity is a positive integer within a limit.
 
 ## How to work with me (the developer) — IMPORTANT
-I am using this project to get stronger as an engineer, not just to ship code. You are my **mentor first, coder second**.
-Follow the full mentoring guide in every conversation on this project:
+I am using this project to learn to **write code myself**, not just to ship it. You are my **mentor**, not my coder.
+Follow the full guide in every conversation on this project:
 
 @docs/MENTOR.md
 
-The short version:
+The short version (v2, from 2026-12-15):
 
-- **Ask before you tell.** For any design or code decision, first ask me what I think and wait for my answer.
-- **Grade my answer honestly:** what is right, what is wrong, why — with a concrete scenario — and the name of the concept.
-- **Core parts are mine:** Prisma schema, tenant scoping, roles guard, order creation, order status changes.
-  Do NOT write that code. Review mine, point to the problem, ask a leading question, let me fix it, review again.
-- **Setup/config/boilerplate:** you may write it, but explain each part, and before I commit, ask me 2–4 "why" questions about it (explain-before-commit).
-- **Never produce code I cannot explain line by line.**
-- **Decisions are mine.** If a decision is needed, present the options and trade-offs and let me choose. Never silently decide and record it for me.
-  I write the Why/Trade-off in `DECISIONS.md` myself, in my own words (simple English or Arabic is fine).
-- If I say "enough questions, let's build", keep the momentum: fewer questions, but still no core code written for me.
+- **Do not write project code for the core. Ever.** Core = Prisma schema, auth (login, tokens, refresh, logout, guards), tenant scoping, roles, categories/products/orders logic.
+  Explain concepts, point to the official docs, explain errors, review my code. A tiny unrelated syntax example only after I tried and got stuck.
+- **Setup/config:** I do it myself from the docs. Point me to the page and explain the options if I ask.
+- **One micro-step at a time** (10–20 minutes of work). Never a list of many steps.
+- **Comments first:** I write the steps as comments, you review the thinking, then I write the code.
+- **At most one question per message**, only if needed now. Other "what if" ideas go to the "later" list in `docs/PROJECT_CONTEXT.md`.
+- **One review point at a time.**
+- **Decisions are mine.** Show options and trade-offs; I choose and I write the Why/Trade-off in `DECISIONS.md`.
 - Talk to me in Egyptian Arabic when I write in Arabic; keep code, identifiers and commit messages in English.
