@@ -17,6 +17,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.validation.js';
 import { RefreshDto } from './dto/refresh.dto.js';
+import { LogoutDto } from './dto/logout.dto.js';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -164,6 +165,16 @@ export class AuthService implements OnModuleInit {
     }
 
     return this.issueTokens(stored.user_id, stored.store_id);
+  }
+
+  async logout(dto: LogoutDto) {
+    // i take a refresh token
+    const tokenHash = hashToken(dto.refreshToken);
+    // update row refresh token from db for ex: revoked_at
+    await this.prisma.refreshToken.updateMany({
+      where: { token_hash: tokenHash, revoked_at: null },
+      data: { revoked_at: new Date() },
+    });
   }
 
   private async issueTokens(userId: string, storeId: string) {

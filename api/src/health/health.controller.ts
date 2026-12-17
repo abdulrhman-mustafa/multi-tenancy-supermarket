@@ -5,7 +5,7 @@ import {
   PrismaHealthIndicator,
 } from '@nestjs/terminus';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { Public } from '../auth/public.decorator.js';
+import { Public } from '../auth/decorators/public.decorator.js';
 
 @Controller()
 export class HealthController {

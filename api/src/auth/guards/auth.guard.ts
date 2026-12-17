@@ -5,10 +5,11 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { IS_PUBLIC_KEY } from './public.decorator.js';
+
 import { JwtService } from '@nestjs/jwt';
-import { TOKEN_TYPE } from './token-type.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
+import { TOKEN_TYPE } from '../token-type.js';
 
 @Injectable()
 export class AuthGuard implements CanActivate {

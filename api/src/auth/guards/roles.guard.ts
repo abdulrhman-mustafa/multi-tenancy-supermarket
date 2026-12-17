@@ -5,9 +5,9 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { ROLES_KEY } from './roles.decorator.js';
-import { IS_PUBLIC_KEY } from './public.decorator.js';
-import { Role } from '../generated/prisma/enums.js';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
+import { Role } from '../../generated/prisma/enums.js';
+import { ROLES_KEY } from '../decorators/roles.decorator.js';
 
 @Injectable()
 export class RolesGuard implements CanActivate {

@@ -5,8 +5,9 @@ import type { Env } from '../config/env.validation.js';
 import { AuthService } from './auth.service.js';
 import { AuthController } from './auth.controller.js';
 import { APP_GUARD } from '@nestjs/core';
-import { AuthGuard } from './auth.guard.js';
-import { RolesGuard } from './roles.guard.js';
+import { AuthGuard } from './guards/auth.guard.js';
+import { RolesGuard } from './guards/roles.guard.js';
+
 
 @Module({
   imports: [
