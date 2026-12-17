@@ -238,13 +238,16 @@ Deploy (live):
   For now the refresh token travels in the JSON body; moving it to an `httpOnly` cookie is on the "later" list (with the frontend and the domain decision).
 - **Logout** (Thu 2026-12-17): `POST /auth/logout` (`@Public()`, 204, no body): hashes the sent refresh token and sets `revoked_at` with one `updateMany ... where revoked_at: null` (idempotent; same answer for unknown/already revoked tokens, so nothing leaks). A refresh with a logged-out token is treated as reuse.
 - Guards and decorators moved into `src/auth/guards/` and `src/auth/decorators/`.
+- **Rate limiting** (Thu 2026-12-17): `@nestjs/throttler` v6, **on `POST /auth/login` only** (his choice): `@UseGuards(ThrottlerGuard)` + `@Throttle({ default: { limit: 10, ttl: minutes(1) } })`; no global `ThrottlerGuard`, so `/health` and `/ready` are never throttled. `ThrottlerModule.forRoot` default is also 10 per `minutes(1)`. Counted per IP; the 11th attempt in a minute → 429. v6 `ttl` is in **milliseconds** (use `minutes()`/`seconds()`).
+  `main.ts`: `app.set('trust proxy', 1)` (with `NestExpressApplication`), so behind Render's proxy the real client IP is used. `1` = trust only Render's proxy hop; `true` would let a client fake `X-Forwarded-For` and bypass the limit. Verified on Render: attempts 11–12 → 429, `/ready` → 200.
+- **Auth is done** (login, store selection, guards, roles, refresh with rotation, logout, rate limiting).
 
 ---
 
 ## 10. Next micro-steps (in order, one at a time)
 
-1. **Rate limiting on `POST /auth/login`** with `@nestjs/throttler`, set up from the official NestJS docs.
-2. **Auth done.** Then the first slice: **categories** for the logged-in store (list, create, rename, delete rules), one endpoint per micro-step, then products.
+1. **Categories** for the logged-in store, one endpoint per micro-step: first `GET /categories` (OWNER + STAFF, only the token's store, ordered by `sort_order`), then create, rename, delete rules (create/rename/delete are OWNER only, decision 036).
+2. Then products.
 
 ## 11. "Later" list (do not build now)
 
@@ -259,6 +262,8 @@ Deploy (live):
 - Custom domains / subdomains per store (path `/s/[slug]` is enough; shops won't pay for domains). Keep the QR URL stable forever.
 - Move the API off Render free before the pilot (sleeps after 15 min, ~1 min to wake).
 - Offers/coupons, barcode + shared catalog, feature flags, admin panel.
+- Account lockout / per-phone limit after many failed logins (today the limit is per IP only).
+- CI on GitHub Actions: `prettier --check`, `tsc`, tests on every push.
 
 ## 12. Open homework
 
